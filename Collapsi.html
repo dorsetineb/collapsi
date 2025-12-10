@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<!-- saved from url=(0122)file:///C:/Users/RODRIG~1.BSI/AppData/Local/Temp/MicrosoftEdgeDownloads/c7494c1f-9f6b-4ec0-9b1e-ce22347a4fc6/collapsi.html -->
+<html lang="pt-BR"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Collapsi - Jogo Interativo</title>
+    <link href="./Collapsi_files/css2" rel="stylesheet">
+    <style>
+        :root {
+            --board-bg: #f0f0f0;
+            --cell-bg: #ffffff;
+            --cell-collapsed-bg: #4a5568;
+            --player1-color: #e53e3e;
+            --player2-color: #3b82f6;
+            --player1-color-light: #FFD1DC; /* Rosa claro */
+            --player2-color-light: #CFE9FC; /* Azul claro */
+            --text-dark: #2d3748;
+            --text-light: #f7fafc;
+            --pattern-color: #2d3748;
+        }
+
+        html, body {
+            height: 100%;
+            margin: 0;
+            overflow: hidden; /* Impede a rolagem global */
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: var(--board-bg);
+            color: var(--text-dark);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 10px;
+            box-sizing: border-box;
+            transition: background-color 0.4s ease;
+            user-select: none;
+        }
+
+        body.game-over-1 {
+            background-color: var(--player1-color);
+        }
+        body.game-over-2 {
+            background-color: var(--player2-color);
+        }
+
+        .game-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: clamp(5px, 1vh, 10px);
+            width: 100%;
+            height: 100%;
+            max-width: 500px;
+            max-height: 95vh;
+            justify-content: center;
+        }
+        
+        .game-title {
+            font-size: clamp(2rem, 8vmin, 3.5rem);
+            font-weight: 700;
+            color: var(--text-dark);
+            margin: 0;
+        }
+
+        body.game-over-1 .game-title,
+        body.game-over-2 .game-title {
+            color: var(--text-light);
+        }
+
+        .game-info {
+            width: 100%;
+            padding: clamp(10px, 2vmin, 15px) 20px;
+            background-color: var(--cell-bg);
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            transition: background-color 0.4s ease, color 0.4s ease;
+            box-sizing: border-box;
+            flex-shrink: 0;
+        }
+
+        #message-box {
+            font-size: clamp(1em, 3vmin, 1.1em);
+            font-weight: 600;
+            min-height: 24px;
+        }
+
+        .player1-text { color: var(--player1-color); }
+        .player2-text { color: var(--player2-color); }
+
+        #game-board {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: repeat(4, 1fr);
+            gap: 8px;
+            padding: 0;
+            width: 100%;
+            flex-grow: 1; 
+            min-height: 0;
+            aspect-ratio: 1 / 1;
+            max-height: calc(90vh - 200px);
+        }
+
+        .cell {
+            background-color: var(--cell-bg);
+            border-radius: 8px;
+            position: relative;
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06);
+            overflow: hidden;
+        }
+        
+        .player1-tint { background-color: var(--player1-color-light); }
+        .player2-tint { background-color: var(--player2-color-light); }
+
+        .cell.collapsed {
+            background-color: var(--cell-collapsed-bg);
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        .cell.collapsed .card-value-main {
+            visibility: hidden;
+        }
+        
+        .card-value-main {
+            font-size: clamp(1.4rem, 5.5vmin, 2.8rem);
+            font-weight: 700;
+            transition: opacity 0.2s ease;
+        }
+        
+        .cell.occupied .card-value-main {
+            opacity: 0;
+        }
+
+        .pawn {
+            position: absolute;
+            width: 60%;
+            height: 60%;
+            top: 20%;
+            left: 20%;
+            z-index: 10;
+            cursor: grab;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .pawn-shape {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.3s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+        }
+
+        .pawn-value {
+            font-size: clamp(1.4rem, 5.5vmin, 2.8rem);
+            font-weight: 700;
+            color: var(--text-light);
+            z-index: 11;
+            position: relative;
+            transition: transform 0.3s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+        }
+        
+        .pawn.dragging {
+            position: fixed;
+            pointer-events: none;
+            cursor: grabbing;
+            z-index: 1000;
+            transition: none;
+        }
+
+        .pawn.selected-pawn .pawn-shape {
+            transform: scale(1.15) translateY(-5px);
+        }
+
+        .pawn.selected-pawn .pawn-value {
+            transform: translateY(-5px);
+        }
+        
+        .drag-trail-1 {
+            background-color: var(--player1-color-light) !important;
+        }
+        .drag-trail-2 {
+            background-color: var(--player2-color-light) !important;
+        }
+        
+        .pattern-overlay {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out 0.2s;
+            mix-blend-mode: overlay;
+        }
+
+        .cell.collapsed .pattern-overlay {
+            opacity: 0.1;
+        }
+        
+        .button-container {
+            display: flex;
+            gap: 10px;
+            width: 100%;
+            flex-shrink: 0;
+        }
+
+        .button-container button {
+            flex-grow: 1;
+            padding: clamp(10px, 2vmin, 12px) 15px;
+            font-size: clamp(0.9em, 2.5vmin, 1em);
+            font-weight: 600;
+            border-radius: 8px;
+            border: none;
+            background-color: var(--text-dark);
+            color: var(--text-light);
+            cursor: pointer;
+            transition: background-color 0.2s ease, transform 0.1s ease;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .button-container button svg {
+            width: clamp(18px, 3vmin, 20px);
+            height: clamp(18px, 3vmin, 20px);
+            fill: currentColor;
+        }
+
+        .button-container button:hover {
+            background-color: #1a202c;
+        }
+        
+        .button-container button:active {
+            transform: scale(0.98);
+        }
+
+        body.game-over-1 .button-container button,
+        body.game-over-2 .button-container button {
+            background-color: var(--text-light);
+            color: var(--text-dark);
+        }
+        
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            z-index: 100;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.5);
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background-color: #fefefe;
+            padding: 25px 30px;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 550px;
+            position: relative;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            animation: fadeIn 0.3s;
+        }
+
+        @keyframes fadeIn {
+            from {opacity: 0; transform: scale(0.95);}
+            to {opacity: 1; transform: scale(1);}
+        }
+
+        .modal-close-button {
+            color: #aaa;
+            position: absolute;
+            top: 10px;
+            right: 20px;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .modal-content h2 {
+            margin-top: 0;
+            color: var(--text-dark);
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .modal-content p, .modal-content ul {
+            font-size: 0.9em;
+            line-height: 1.6;
+            margin-bottom: 1em;
+        }
+        
+        .modal-content ul {
+            padding-left: 20px;
+        }
+
+        .modal-content p:last-child {
+            margin-bottom: 0;
+        }
+        
+        .modal-content hr {
+            border: none;
+            border-top: 1px solid #e2e8f0;
+            margin: 20px 0;
+        }
+
+        .modal-content .origin-text {
+            font-style: italic;
+            font-size: 0.8em;
+            color: #718096;
+            text-align: left;
+            margin-top: 20px;
+        }
+
+        .modal-content a {
+            color: var(--player2-color);
+            text-decoration: none;
+            font-weight: 600;
+        }
+        .modal-content a:hover {
+            text-decoration: underline;
+        }
+
+    </style>
+</head>
+<body class="">
+
+<!-- SVG Definição de Padrão (oculto) -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <pattern id="p-dots" width="8" height="8" patternUnits="userSpaceOnUse">
+        <circle cx="2" cy="2" r="1.5" fill="var(--pattern-color)"></circle>
+    </pattern>
+  </defs>
+</svg>
+
+<div class="game-container">
+    <h1 class="game-title">Collapsi</h1>
+    <div class="game-info">
+        <div id="message-box" class=""><span class="player2-text">Azul</span> joga</div>
+    </div>
+
+    <div id="game-board"><div class="cell" data-row="0" data-col="0"><span class="card-value-main">3</span></div><div class="cell player1-tint collapsed" data-row="0" data-col="1"><span class="card-value-main">2</span><div class="pattern-overlay"><svg width="100%" height="100%"><rect width="100%" height="100%" fill="url(#p-dots)"></rect></svg></div></div><div class="cell player1-tint collapsed" data-row="0" data-col="2"><span class="card-value-main"></span><div class="pattern-overlay"><svg width="100%" height="100%"><rect width="100%" height="100%" fill="url(#p-dots)"></rect></svg></div></div><div class="cell" data-row="0" data-col="3"><span class="card-value-main">2</span></div><div class="cell player1-tint occupied" data-row="1" data-col="0"><span class="card-value-main">3</span><div class="pawn" id="player1" style=""><div class="pawn-shape"><svg viewBox="0 0 100 100" style="position:absolute; width:100%; height:100%;"><rect x="15" y="15" width="70" height="70" rx="10" ry="10" fill="#e53e3e" transform="rotate(45 50 50)"></rect></svg></div><span class="pawn-value">3</span></div></div><div class="cell" data-row="1" data-col="1"><span class="card-value-main">3</span></div><div class="cell player2-tint collapsed" data-row="1" data-col="2"><span class="card-value-main"></span><div class="pattern-overlay"><svg width="100%" height="100%"><rect width="100%" height="100%" fill="url(#p-dots)"></rect></svg></div></div><div class="cell player2-tint occupied" data-row="1" data-col="3"><span class="card-value-main">1</span><div class="pawn" id="player2" style=""><div class="pawn-shape"><svg viewBox="0 0 100 100" style="position:absolute; width:100%; height:100%;"><rect x="15" y="15" width="70" height="70" rx="10" ry="10" fill="#3b82f6" transform="rotate(45 50 50)"></rect></svg></div><span class="pawn-value">1</span></div></div><div class="cell" data-row="2" data-col="0"><span class="card-value-main">4</span></div><div class="cell" data-row="2" data-col="1"><span class="card-value-main">1</span></div><div class="cell" data-row="2" data-col="2"><span class="card-value-main">2</span></div><div class="cell" data-row="2" data-col="3"><span class="card-value-main">1</span></div><div class="cell" data-row="3" data-col="0"><span class="card-value-main">2</span></div><div class="cell" data-row="3" data-col="1"><span class="card-value-main">4</span></div><div class="cell" data-row="3" data-col="2"><span class="card-value-main">1</span></div><div class="cell" data-row="3" data-col="3"><span class="card-value-main">3</span></div></div>
+
+    <div class="button-container">
+        <button id="rules-button">
+            Regras do Jogo
+        </button>
+        <button id="reset-button">
+            <svg viewBox="0 0 24 24"><path d="M17.65,6.35C16.2,4.9 14.21,4 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20C15.73,20 18.84,17.45 19.73,14H17.65C16.83,16.33 14.61,18 12,18A6,6 0 0,1 6,12A6,6 0 0,1 12,6C13.66,6 15.14,6.69 16.22,7.78L13,11H20V4L17.65,6.35Z"></path></svg>
+            Reiniciar
+        </button>
+    </div>
+</div>
+
+<div id="rules-modal" class="modal-overlay">
+    <div class="modal-content">
+        <span class="modal-close-button">×</span>
+        <h2>Como Jogar</h2>
+        <p><strong>Movimento:</strong> Movimente seu pino para cima, baixo, esquerda ou direita. A distância do movimento é igual ao número da casa onde seu pino está. No seu primeiro turno, você deve andar apenas 1 espaço.</p>
+        <p><strong>Colapso:</strong> A casa de onde você moveu seu pino "colapsa" e é removida do jogo. Ninguém mais pode passar por ali. Cuidado para não se prender!</p>
+        <p><strong>Dando a Volta:</strong> O tabuleiro é contínuo! Se você sair por um lado, pode dar a volta e reentrar pelo lado oposto, na mesma linha ou coluna. Mas atenção: isso não funciona se a casa da borda já tiver colapsado.</p>
+        <p><strong>Restrições:</strong> Fique de olho nas regras para não fazer um movimento inválido:</p>
+        <ul>
+            <li>Não é permitido passar por casas que já colapsaram. Dê a volta!</li>
+            <li>Não é permitido parar na mesma casa que o seu oponente (mas você pode passar por cima).</li>
+            <li>Não é permitido passar pela mesma casa duas vezes no mesmo turno. Siga sempre em frente!</li>
+        </ul>
+        <hr>
+        <p class="origin-text">
+            Este jogo é uma adaptação de "Collapsi", criado por Mark do canal Riffle Shuffle &amp; Roll. 
+            A versão original é jogada com um baralho comum, provando que grandes jogos podem surgir de ideias simples. 
+            <a href="https://www.youtube.com/watch?v=6vYEHdjlw3g" target="_blank">Confira o vídeo original no YouTube!</a>
+        </p>
+    </div>
+</div>
+
+<script>
+    const bodyElement = document.body;
+    const boardElement = document.getElementById('game-board');
+    const messageBox = document.getElementById('message-box');
+    const resetButton = document.getElementById('reset-button');
+    const rulesButton = document.getElementById('rules-button');
+    const rulesModal = document.getElementById('rules-modal');
+    const closeButton = document.querySelector('.modal-close-button');
+
+    const BOARD_SIZE = 4;
+    let boardState = [], players = [], currentPlayerIndex, turnCount, selectedPawn = null, isGameOver = false, draggedPawnElement = null;
+    let dragPath = [];
+
+    function setupGame() {
+        bodyElement.className = '';
+        messageBox.className = '';
+        boardElement.innerHTML = '';
+        
+        boardState = [], players = [], isGameOver = false, selectedPawn = null;
+
+        const deck = ['1', '1', '1', '1', '2', '2', '2', '2', '3', '3', '3', '3', '4', '4', 'J', 'J'];
+        for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+        
+        const jokerPositions = [];
+        for (let r = 0; r < BOARD_SIZE; r++) {
+            const row = [];
+            for (let c = 0; c < BOARD_SIZE; c++) {
+                const cardValue = deck.pop();
+                const isJoker = cardValue === 'J';
+                const displayValue = isJoker ? '' : cardValue;
+                const cell = document.createElement('div');
+                cell.className = 'cell';
+                cell.dataset.row = r;
+                cell.dataset.col = c;
+                
+                const mainValueSpan = document.createElement('span');
+                mainValueSpan.className = 'card-value-main';
+                mainValueSpan.textContent = displayValue;
+                cell.appendChild(mainValueSpan);
+                
+                boardElement.appendChild(cell);
+                let numericValue = isJoker ? 0 : parseInt(cardValue);
+                row.push({ value: numericValue, isCollapsed: false, element: cell });
+                if (isJoker) jokerPositions.push({ r, c });
+            }
+            boardState.push(row);
+        }
+
+        players = [
+            { id: 1, name: "Vermelho", color: getComputedStyle(document.documentElement).getPropertyValue('--player1-color'), pos: jokerPositions[0] },
+            { id: 2, name: "Azul", color: getComputedStyle(document.documentElement).getPropertyValue('--player2-color'), pos: jokerPositions[1] }
+        ];
+
+        players.forEach(p => {
+             p.element = createPawn(p.id, p.color);
+             const startCellState = boardState[p.pos.r][p.pos.c];
+             startCellState.element.appendChild(p.element);
+             startCellState.element.classList.add(`player${p.id}-tint`, 'occupied');
+             updatePawnValue(p.element, startCellState.value);
+             p.element.addEventListener('mousedown', (e) => handlePawnMouseDown(e, p));
+        });
+
+        currentPlayerIndex = 0; 
+        turnCount = 1;
+        updateMessage();
+    }
+
+    function createPawn(playerId, color) {
+        const pawnContainer = document.createElement('div');
+        pawnContainer.className = 'pawn';
+        pawnContainer.id = `player${playerId}`;
+        
+        const svgShape = document.createElement('div');
+        svgShape.className = 'pawn-shape';
+        svgShape.innerHTML = `<svg viewBox="0 0 100 100" style="position:absolute; width:100%; height:100%;"><rect x="15" y="15" width="70" height="70" rx="10" ry="10" fill="${color.trim()}" transform="rotate(45 50 50)"></rect></svg>`;
+        
+        const valueSpan = document.createElement('span');
+        valueSpan.className = 'pawn-value';
+
+        pawnContainer.appendChild(svgShape);
+        pawnContainer.appendChild(valueSpan);
+        return pawnContainer;
+    }
+
+    function addPatternToCollapsedCell(cellElement) {
+        const svgContainer = document.createElement('div');
+        svgContainer.className = 'pattern-overlay';
+        svgContainer.innerHTML = `<svg width="100%" height="100%"><rect width="100%" height="100%" fill="url(#p-dots)"/></svg>`;
+        cellElement.appendChild(svgContainer);
+    }
+
+    function updatePawnValue(pawnElement, value) {
+        const valueSpan = pawnElement.querySelector('.pawn-value');
+        valueSpan.textContent = value > 0 ? value : '';
+    }
+    
+    function updateMessage() {
+        messageBox.className = '';
+        if (isGameOver) {
+            const winner = players[1 - currentPlayerIndex];
+            messageBox.innerHTML = `<span class="player${winner.id}-text">${winner.name}</span> venceu!`;
+        } else {
+            const currentPlayer = players[currentPlayerIndex];
+            messageBox.innerHTML = `<span class="player${currentPlayer.id}-text">${currentPlayer.name}</span> joga`;
+        }
+    }
+
+    function handlePawnMouseDown(event, player) {
+        if (isGameOver || player.id !== players[currentPlayerIndex].id) return;
+        event.preventDefault();
+        
+        selectedPawn = player;
+        draggedPawnElement = player.element;
+        dragPath = [player.pos];
+        
+        const rect = draggedPawnElement.getBoundingClientRect();
+        
+        draggedPawnElement.classList.add('selected-pawn');
+        
+        const offsetX = event.clientX - rect.left;
+        const offsetY = event.clientY - rect.top;
+
+        const onMouseMove = (e) => {
+            if (!draggedPawnElement) return;
+
+            if (!draggedPawnElement.classList.contains('dragging')) {
+                draggedPawnElement.classList.add('dragging');
+                draggedPawnElement.style.width = `${rect.width}px`;
+                draggedPawnElement.style.height = `${rect.height}px`;
+            }
+            draggedPawnElement.style.left = `${e.clientX - offsetX}px`;
+            draggedPawnElement.style.top = `${e.clientY - offsetY}px`;
+            
+            updateDragTrail(e.clientX, e.clientY);
+        };
+
+        const onMouseUp = (e) => {
+            document.removeEventListener('mousemove', onMouseMove);
+            document.removeEventListener('mouseup', onMouseUp);
+
+            if (!draggedPawnElement) return;
+
+            const pathLength = dragPath.length - 1;
+            const finalPos = dragPath[pathLength];
+            let isValidMove = false;
+
+            if (finalPos) {
+                const isFirstTurnRule = turnCount <= 2;
+                const requiredMoveDistance = boardState[selectedPawn.pos.r][selectedPawn.pos.c].value;
+                const opponentPos = players[1 - currentPlayerIndex].pos;
+
+                if (finalPos.r !== opponentPos.r || finalPos.c !== opponentPos.c) {
+                    if (isFirstTurnRule) {
+                        if (pathLength === 1) isValidMove = true;
+                    } else {
+                        if (pathLength === requiredMoveDistance) isValidMove = true;
+                    }
+                }
+            }
+
+            if (isValidMove) {
+                movePawn(finalPos.r, finalPos.c);
+            }
+
+            draggedPawnElement.classList.remove('dragging', 'selected-pawn');
+            draggedPawnElement.style.width = '';
+            draggedPawnElement.style.height = '';
+            draggedPawnElement.style.left = '';
+            draggedPawnElement.style.top = '';
+            
+            clearDragTrail();
+            selectedPawn = null;
+            draggedPawnElement = null;
+        };
+        
+        document.addEventListener('mousemove', onMouseMove);
+        document.addEventListener('mouseup', onMouseUp);
+    }
+    
+    function updateDragTrail(clientX, clientY) {
+        const targetElement = document.elementFromPoint(clientX, clientY);
+        const cellElement = targetElement ? targetElement.closest('.cell') : null;
+
+        if (!cellElement) return;
+
+        const r = parseInt(cellElement.dataset.row);
+        const c = parseInt(cellElement.dataset.col);
+        const newPos = { r, c };
+        const lastPos = dragPath[dragPath.length - 1];
+        
+        if (newPos.r === lastPos.r && newPos.c === lastPos.c) return;
+        
+        const isBacktracking = dragPath.length > 1 && newPos.r === dragPath[dragPath.length - 2].r && newPos.c === dragPath[dragPath.length - 2].c;
+
+        if(isBacktracking) {
+            boardState[lastPos.r][lastPos.c].element.classList.remove(`drag-trail-${selectedPawn.id}`);
+            dragPath.pop();
+        } else {
+            const isAdjacent = Math.abs(newPos.r - lastPos.r) + Math.abs(newPos.c - lastPos.c) === 1 ||
+                               (Math.abs(newPos.r - lastPos.r) === BOARD_SIZE -1 && newPos.c === lastPos.c) ||
+                               (Math.abs(newPos.c - lastPos.c) === BOARD_SIZE -1 && newPos.r === lastPos.r);
+
+            const isFirstTurnRule = turnCount <= 2;
+            const maxMove = isFirstTurnRule ? 1 : boardState[selectedPawn.pos.r][selectedPawn.pos.c].value;
+            
+            if (isAdjacent && dragPath.length - 1 < maxMove && !boardState[r][c].isCollapsed && !dragPath.some(p => p.r === r && p.c === c)) {
+                dragPath.push(newPos);
+                cellElement.classList.add(`drag-trail-${selectedPawn.id}`);
+            }
+        }
+    }
+    
+    function clearDragTrail() {
+        dragPath.forEach(pos => {
+            if (pos) {
+               boardState[pos.r][pos.c].element.classList.remove(`drag-trail-1`, `drag-trail-2`);
+            }
+        });
+        dragPath = [];
+    }
+    
+    function movePawn(r, c) {
+        const startPos = selectedPawn.pos;
+        const startCell = boardState[startPos.r][startPos.c].element;
+
+        startCell.classList.remove('occupied');
+        startCell.classList.add('collapsed');
+        addPatternToCollapsedCell(startCell);
+        boardState[startPos.r][startPos.c].isCollapsed = true;
+        
+        if(startCell.contains(selectedPawn.element)) {
+            startCell.removeChild(selectedPawn.element);
+        }
+
+        selectedPawn.pos = { r, c };
+        const newCellState = boardState[r][c];
+        newCellState.element.appendChild(selectedPawn.element);
+        newCellState.element.classList.add(`player${selectedPawn.id}-tint`, 'occupied');
+        updatePawnValue(selectedPawn.element, newCellState.value);
+
+        currentPlayerIndex = 1 - currentPlayerIndex;
+        turnCount++;
+        checkGameOver();
+        updateMessage();
+    }
+    
+    function checkGameOver() {
+        const nextPlayer = players[currentPlayerIndex];
+        if (!nextPlayer || !nextPlayer.pos) return;
+
+        if (boardState[nextPlayer.pos.r][nextPlayer.pos.c].value === 0 && turnCount > 2) isGameOver = true;
+        else if (calculatePossibleMoves().length === 0) isGameOver = true;
+        if (isGameOver) bodyElement.classList.add(`game-over-${players[1 - currentPlayerIndex].id}`);
+    }
+
+    function calculatePossibleMoves() {
+        const player = players[currentPlayerIndex];
+        if (!player || !player.pos) return [];
+        
+        const moves = [], queue = [{ currentPos: player.pos, path: [player.pos] }], foundMoves = new Set();
+        const isFirstTurnRule = turnCount <= 2;
+        const moveDistance = isFirstTurnRule ? 1 : boardState[player.pos.r][player.pos.c].value;
+        const otherPlayerPos = players[1 - currentPlayerIndex].pos;
+
+        while (queue.length > 0) {
+            const { currentPos, path } = queue.shift(), pathLength = path.length - 1;
+
+            if (pathLength === moveDistance) { 
+                const key = `${currentPos.r},${currentPos.c}`; 
+                if (!foundMoves.has(key) && !(currentPos.r === otherPlayerPos.r && currentPos.c === otherPlayerPos.c)) { 
+                    moves.push(currentPos); 
+                    foundMoves.add(key); 
+                } 
+                continue; 
+            } 
+            else if (pathLength > moveDistance) continue;
+            
+            [[ -1, 0 ], [ 1, 0 ], [ 0, -1 ], [ 0, 1 ]].forEach(([dr, dc]) => {
+                const nextPos = { r: (currentPos.r + dr + BOARD_SIZE) % BOARD_SIZE, c: (currentPos.c + dc + BOARD_SIZE) % BOARD_SIZE };
+                if (path.some(p => p.r === nextPos.r && p.c === nextPos.c) || boardState[nextPos.r][nextPos.c].isCollapsed) return;
+                queue.push({ currentPos: nextPos, path: [...path, nextPos] });
+            });
+        }
+        return moves;
+    }
+
+    resetButton.addEventListener('click', setupGame);
+    rulesButton.addEventListener('click', () => rulesModal.style.display = 'flex');
+    closeButton.addEventListener('click', () => rulesModal.style.display = 'none');
+    window.addEventListener('click', (event) => { if (event.target == rulesModal) rulesModal.style.display = 'none'; });
+    window.onload = setupGame;
+</script>
+
+
+</body></html>
